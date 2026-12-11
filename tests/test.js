@@ -1,0 +1,20 @@
+"use strict";
+const assert=require("assert");const C=require("../assets/core.js");let n=0;
+function t(nome,fn){fn();n++;console.log("ok "+n+" - "+nome);}
+t("escape de HTML",()=>assert.strictEqual(C.escapeHtml('<img src=x onerror="a">'),"&lt;img src=x onerror=&quot;a&quot;&gt;"));
+t("data real do calendário",()=>{assert.strictEqual(C.dataValida("2026-02-29"),false);assert.strictEqual(C.dataValida("2026-12-10"),true);assert.strictEqual(C.dataValida("10/12/2026"),false);});
+t("registro válido passa",()=>assert.deepStrictEqual(C.validar({"data": "2026-12-10", "gesto": "Caminhei depois do almoço", "minutos": 20}),[]));
+t("registro vazio falha nos obrigatórios",()=>assert.ok(C.validar({}).length>=1));
+t("data inválida falha",()=>{const v=Object.assign({},{"data": "2026-12-10", "gesto": "Caminhei depois do almoço", "minutos": 20},{data:"2026-02-29"});assert.ok(C.validar(v).length);});
+t("normaliza espaços e tipos",()=>{const v=C.normalizar(Object.assign({},{"data": "2026-12-10", "gesto": "Caminhei depois do almoço", "minutos": 20}));assert.strictEqual(typeof v.id,"string");C.CAMPOS.forEach(c=>assert.ok(c.nome in v));});
+t("sugestão muda por data e repete na mesma data",()=>{assert.strictEqual(C.sugestaoDoDia("2026-12-10"),C.sugestaoDoDia("2026-12-10"));assert.notStrictEqual(C.sugestaoDoDia("2026-12-10"),C.sugestaoDoDia("2026-12-11"));assert.strictEqual(C.sugestaoDoDia("data ruim"),"");});
+t("segunda feira da semana",()=>assert.strictEqual(C.inicioSemana("2026-12-13"),"2026-12-07"));
+t("somar dias atravessa o mês",()=>assert.strictEqual(C.somarDias("2026-12-31",1),"2027-01-01"));
+t("sequência para no dia que falta",()=>assert.strictEqual(C.sequencia([{data:"2026-12-10"},{data:"2026-12-09"},{data:"2026-12-07"}],"2026-12-10"),2));
+t("resumo próprio do produto",()=>{const itens=[{data:"2026-12-07",gesto:"a",limite:"não atendi fora do horário",minutos:30,descanso:true},{data:"2026-12-10",gesto:"b",minutos:15,descanso:false},{data:"2026-12-14",gesto:"c",minutos:90,descanso:true}];const r=C.resumo(itens,"2026-12-10");assert.strictEqual(r["Minutos para você na semana"],45);assert.strictEqual(r["Limites anotados"],1);assert.strictEqual(r["Dias com descanso sem tela"],2);});
+t("busca sem diferenciar maiúsculas",()=>{const v=C.normalizar({"data": "2026-12-10", "gesto": "Caminhei depois do almoço", "minutos": 20});const termo=String(Object.values(v).find(x=>typeof x==="string"&&x.length>3)).slice(0,4).toUpperCase();assert.strictEqual(C.buscar([v],termo).length,1);assert.strictEqual(C.buscar([v],"palavra que não existe aqui").length,0);});
+t("ordenação da data mais nova para a antiga",()=>assert.deepStrictEqual(C.ordenar([{data:"2026-12-01"},{data:"2026-12-10"}]).map(i=>i.data),["2026-12-10","2026-12-01"]));
+t("CSV seguro contra fórmula",()=>{const v=C.normalizar({"data": "2026-12-10", "gesto": "Caminhei depois do almoço", "minutos": 20});const campo=C.CAMPOS.find(c=>c.tipo==="text"||c.tipo==="textarea");v[campo.nome]="=2+2";const csv=C.gerarCSV([v]);assert.ok(csv.startsWith("\ufeff"));assert.ok(csv.includes("'=2+2"));assert.ok(csv.includes(C.CAMPOS[0].rotulo));});
+t("CSV vazio só tem o cabeçalho",()=>assert.strictEqual(C.gerarCSV([]).split("\r\n").length,1));
+t("preço igual na página, no README e na documentação",()=>{const fs=require("fs"),path=require("path");const precos=["a partir de R$ 37", "from US$ 8", "desde 6 €"];["index.html","README.md","docs/arquitetura.md"].forEach(f=>{const c=fs.readFileSync(path.join(__dirname,"..",f),"utf8");precos.forEach(p=>assert.ok(c.includes(p),f+" sem "+p));});});
+console.log(n+"/"+n+" testes passaram.");

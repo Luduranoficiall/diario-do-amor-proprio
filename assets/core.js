@@ -1,0 +1,31 @@
+/* Diário do Amor-Próprio, Luduranoficiall. Regras puras, sem rede e sem biblioteca externa. */
+(function(root,factory){var api=factory();if(typeof module==="object"&&module.exports)module.exports=api;root.ProdutoCore=api;})(typeof globalThis!=="undefined"?globalThis:this,function(){
+"use strict";
+var CAMPOS=[{"nome": "data", "rotulo": "Data", "tipo": "date", "obrigatorio": true}, {"nome": "pergunta", "rotulo": "Pergunta que eu escolhi responder", "tipo": "textarea", "obrigatorio": false, "larga": true, "max": 300}, {"nome": "resposta", "rotulo": "Minha resposta", "tipo": "textarea", "obrigatorio": false, "larga": true, "max": 1000}, {"nome": "gesto", "rotulo": "Gesto concreto de cuidado de hoje", "tipo": "text", "obrigatorio": true, "max": 240}, {"nome": "limite", "rotulo": "Limite que eu respeitei ou coloquei", "tipo": "text", "obrigatorio": false, "max": 240}, {"nome": "qualidade", "rotulo": "Uma qualidade minha que apareceu hoje, com o fato", "tipo": "text", "obrigatorio": false, "max": 300}, {"nome": "necessidade", "rotulo": "O que eu percebi que preciso", "tipo": "text", "obrigatorio": false, "max": 240}, {"nome": "minutos", "rotulo": "Minutos que separei para mim", "tipo": "number", "obrigatorio": false, "min": 0, "maxn": 1440, "inteiro": true}, {"nome": "descanso", "rotulo": "Descansei sem tela em algum momento", "tipo": "checkbox", "obrigatorio": false}];
+var PROMPTS=["O que o meu corpo pediu hoje e o que eu consegui atender?", "Em que momento eu falei comigo de um jeito que não falaria com um amigo?", "Que pedido eu posso recusar ou adiar sem prejudicar ninguém?", "Qual tarefa minha pode ser feita de um jeito mais simples?", "O que eu fiz nesta semana que merece ser reconhecido por mim?", "Que parte da minha rotina me devolve energia, segundo o que observei?", "O que eu preciso pedir a alguém, com palavras claras?", "Que comparação eu fiz hoje e que fato ela deixou de fora?", "Qual é o menor descanso possível no meu dia de amanhã?", "O que eu gosto em mim e raramente escrevo?", "Que limite antigo eu quero retomar, em um passo pequeno?", "O que eu posso deixar para depois sem culpa inventada?"];
+var CAMPO_SUGESTAO="pergunta";
+function texto(v){return String(v==null?"":v).trim();}
+function numero(v){if(v===""||v==null)return NaN;var n=Number(String(v).replace(",","."));return Number.isFinite(n)?n:NaN;}
+function escapeHtml(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function dataValida(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(texto(s)))return false;var p=s.split("-").map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]));return d.getUTCFullYear()===p[0]&&d.getUTCMonth()===p[1]-1&&d.getUTCDate()===p[2];}
+function somarDias(dataISO,n){var p=texto(dataISO).split("-").map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]));d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function inicioSemana(dataISO){var p=texto(dataISO).split("-").map(Number),d=new Date(Date.UTC(p[0],p[1]-1,p[2]));var dia=d.getUTCDay();return somarDias(dataISO,-(dia===0?6:dia-1));}
+function sequencia(itens,referencia){var dias={};(itens||[]).forEach(function(i){if(i.data)dias[i.data]=1;});var atual=referencia,n=0;while(atual&&dias[atual]){n++;atual=somarDias(atual,-1);}return n;}
+function sugestaoDoDia(dataISO){if(!PROMPTS.length||!dataValida(dataISO))return "";var p=dataISO.split("-").map(Number);var dias=Math.floor(Date.UTC(p[0],p[1]-1,p[2])/86400000);return PROMPTS[((dias%PROMPTS.length)+PROMPTS.length)%PROMPTS.length];}
+function validar(item){var e=[];item=item||{};CAMPOS.forEach(function(c){var v=item[c.nome];
+ if(c.tipo==="checkbox")return;
+ if(c.obrigatorio&&!texto(v)){e.push("Preencha o campo: "+c.rotulo+".");return;}
+ if(!texto(v))return;
+ if(c.tipo==="date"&&!dataValida(v))e.push("Data inválida no campo: "+c.rotulo+".");
+ if(c.tipo==="select"&&c.opcoes.indexOf(texto(v))<0)e.push("Opção inválida no campo: "+c.rotulo+".");
+ if(c.tipo==="number"){var n=numero(v);if(!Number.isFinite(n)||n<c.min||n>c.maxn)e.push("O campo "+c.rotulo+" deve ficar entre "+c.min+" e "+c.maxn+".");else if(c.inteiro&&!Number.isInteger(n))e.push("O campo "+c.rotulo+" deve ser um número inteiro.");}
+ if(c.max&&texto(v).length>c.max)e.push("O campo "+c.rotulo+" passou de "+c.max+" caracteres.");});
+ return e;}
+function normalizar(item){var o={id:texto(item&&item.id)};CAMPOS.forEach(function(c){var v=item?item[c.nome]:"";if(c.tipo==="checkbox")o[c.nome]=!!v;else if(c.tipo==="number")o[c.nome]=texto(v)===""?"":numero(v);else o[c.nome]=texto(v);});return o;}
+function buscar(itens,termo){var t=texto(termo).toLowerCase();if(!t)return (itens||[]).slice();return (itens||[]).filter(function(i){return CAMPOS.some(function(c){return texto(i[c.nome]).toLowerCase().indexOf(t)>=0;});});}
+function ordenar(itens){return (itens||[]).slice().sort(function(a,b){return texto(b.data).localeCompare(texto(a.data))||texto(a.nome).localeCompare(texto(b.nome));});}
+function resumo(itens,referencia){itens=itens||[];var ini=inicioSemana(referencia||"2026-12-10"),fim=somarDias(ini,6);var dias={};itens.forEach(function(i){if(i.data)dias[i.data]=1;});return {"Registros":itens.length,"Dias registrados":Object.keys(dias).length,"Minutos para você na semana":itens.filter(function(i){return i.data>=ini&&i.data<=fim;}).reduce(function(s,i){return s+(numero(i.minutos)||0);},0),"Limites anotados":itens.filter(function(i){return texto(i.limite);}).length,"Dias com descanso sem tela":itens.filter(function(i){return i.descanso;}).length};}
+function csvCampo(v){var s=String(v==null?"":v);if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+function gerarCSV(itens){var linhas=[CAMPOS.map(function(c){return c.rotulo;})];ordenar(itens).forEach(function(i){linhas.push(CAMPOS.map(function(c){return c.tipo==="checkbox"?(i[c.nome]?"Sim":"Não"):i[c.nome];}));});return "\ufeff"+linhas.map(function(l){return l.map(csvCampo).join(";");}).join("\r\n");}
+return {CAMPOS:CAMPOS,PROMPTS:PROMPTS,CAMPO_SUGESTAO:CAMPO_SUGESTAO,escapeHtml:escapeHtml,dataValida:dataValida,somarDias:somarDias,inicioSemana:inicioSemana,sequencia:sequencia,sugestaoDoDia:sugestaoDoDia,validar:validar,normalizar:normalizar,buscar:buscar,ordenar:ordenar,resumo:resumo,gerarCSV:gerarCSV,texto:texto,numero:numero};
+});
